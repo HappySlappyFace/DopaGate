@@ -25,6 +25,14 @@ class DuplicateSprintAnswerError(Exception):
     """Raised when a card in a sprint is answered more than once or sprint is completed."""
 
 
+class CardNotDueError(DuplicateSprintAnswerError):
+    """Raised when a card is answered again before FSRS schedules it (e.g. two open sprints)."""
+
+
+# Credits per FSRS rating. Again earns nothing; Good is the baseline tier prices assume.
+RATING_CREDITS = {2: 2.0, 3: 5.0, 4: 6.0}
+
+
 def _row_to_card_dict(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
@@ -111,24 +119,26 @@ def start_sprint(
     with db_session(db_path) as conn:
         query = """
             SELECT * FROM cards
-            WHERE status = 'active'
+            WHERE status = 'active' AND due_at <= ?
         """
-        params: list = []
+        params: list = [now_iso]
         if deck_id is not None:
             query += " AND deck_id = ?"
             params.append(deck_id)
 
-        query += """
-            ORDER BY
-                CASE WHEN due_at <= ? THEN 0 ELSE 1 END,
-                reps ASC,
-                due_at ASC
-            LIMIT ?
-        """
-        params.extend([now_iso, count])
+        query += " ORDER BY reps ASC, due_at ASC LIMIT ?"
+        params.append(count)
         rows = conn.execute(query, params).fetchall()
         cards = [_row_to_card_dict(r) for r in rows]
         card_ids = [c["id"] for c in cards]
+
+        next_due_at = None
+        if not cards:
+            next_due_at = conn.execute(
+                "SELECT MIN(due_at) FROM cards WHERE status = 'active'"
+                + (" AND deck_id = ?" if deck_id is not None else ""),
+                [deck_id] if deck_id is not None else [],
+            ).fetchone()[0]
 
         cur = conn.execute(
             """
@@ -143,6 +153,7 @@ def start_sprint(
         "sprint_id": sprint_id,
         "cards": cards,
         "total_cards": len(cards),
+        "next_due_at": next_due_at,
     }
 
 
@@ -156,6 +167,9 @@ def _apply_fsrs_and_credits(
     device_id: str,
     now: datetime,
 ) -> tuple[float, float, dict]:
+    if datetime.fromisoformat(card_row["due_at"]) > now:
+        raise CardNotDueError("Card was already reviewed and isn't due yet")
+
     last_review = (
         datetime.fromisoformat(card_row["last_review_at"])
         if card_row["last_review_at"]
@@ -215,10 +229,9 @@ def _apply_fsrs_and_credits(
     best_streak = max(user["best_streak"], streak)
     streak_mult = min(1.5, 1.0 + 0.05 * max(0, streak - 1))
 
-    if is_correct and rating > 1:
-        base = 5.0
+    if is_correct and rating in RATING_CREDITS:
         speed_bonus = 1.0 if (0 < response_ms <= 8000) else 0.0
-        awarded = round((base + speed_bonus) * streak_mult, 2)
+        awarded = round((RATING_CREDITS[rating] + speed_bonus) * streak_mult, 2)
     else:
         awarded = 0.0
 
@@ -354,11 +367,11 @@ def flag_card_as_slop(
                 rep_row = conn.execute(
                     f"""
                     SELECT * FROM cards
-                    WHERE status = 'active' AND id NOT IN ({placeholders})
-                    ORDER BY CASE WHEN due_at <= ? THEN 0 ELSE 1 END, due_at ASC
+                    WHERE status = 'active' AND due_at <= ? AND id NOT IN ({placeholders})
+                    ORDER BY reps ASC, due_at ASC
                     LIMIT 1
                     """,
-                    [*existing_ids, now_iso],
+                    [now_iso, *existing_ids],
                 ).fetchone()
                 if rep_row:
                     replacement = _row_to_card_dict(rep_row)
@@ -559,6 +572,7 @@ def process_offline_sync_events(
     """Idempotently replay offline sprint answers, credit spends, and slop flags from Pixel 8 Pro."""
     processed = 0
     skipped_duplicates = 0
+    skipped_not_due = 0
 
     with db_session(db_path) as conn:
         for ev in events:
@@ -583,16 +597,19 @@ def process_offline_sync_events(
                     (payload["card_id"],),
                 ).fetchone()
                 if card_row:
-                    _apply_fsrs_and_credits(
-                        conn,
-                        user_id,
-                        card_row,
-                        int(payload["rating"]),
-                        bool(payload["is_correct"]),
-                        int(payload.get("response_ms", 3000)),
-                        device_id,
-                        occurred_at,
-                    )
+                    try:
+                        _apply_fsrs_and_credits(
+                            conn,
+                            user_id,
+                            card_row,
+                            int(payload["rating"]),
+                            bool(payload["is_correct"]),
+                            int(payload.get("response_ms", 3000)),
+                            device_id,
+                            occurred_at,
+                        )
+                    except CardNotDueError:
+                        skipped_not_due += 1
             elif ev_type == "local_lease_spend":
                 spent = float(payload.get("credits_spent", 0.0))
                 target = str(payload.get("target_pattern", "offline"))
@@ -625,5 +642,6 @@ def process_offline_sync_events(
     return {
         "processed": processed,
         "skipped_duplicates": skipped_duplicates,
+        "skipped_not_due": skipped_not_due,
         "credits": final_credits,
     }

@@ -502,6 +502,15 @@
     }
 
     // ---------- Sprint ----------
+    function timeUntil(iso) {
+      const mins = Math.max(1, Math.round((new Date(iso) - Date.now()) / 60000));
+      if (mins < 60) return `in ${mins} min`;
+      const hours = Math.round(mins / 60);
+      if (hours < 24) return `in ${hours} h`;
+      const days = Math.round(hours / 24);
+      return days === 1 ? 'tomorrow' : `in ${days} days`;
+    }
+
     async function startSprint() {
       setMsg('sprintMsg', '');
       try {
@@ -511,8 +520,9 @@
         return;
       }
       if (!sprint.cards.length) {
+        const next = sprint.next_due_at ? `Next card ${timeUntil(sprint.next_due_at)}.` : 'Add cards below.';
         sprint = null;
-        setMsg('sprintMsg', 'Nothing due right now. Add cards below.');
+        setMsg('sprintMsg', `Nothing due right now. ${next}`);
         return;
       }
       cardIdx = 0;

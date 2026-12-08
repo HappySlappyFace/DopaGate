@@ -52,6 +52,11 @@ document.getElementById("sprintBtn").onclick = async () => {
     method: "POST",
     body: JSON.stringify({ device_id: cfg.deviceId || "browser-ext", count: 5 })
   });
+  if (!sprint.cards.length) {
+    const next = sprint.next_due_at ? ` Next card due ${new Date(sprint.next_due_at).toLocaleString()}.` : "";
+    document.getElementById("statusMsg").textContent = `Nothing due right now.${next}`;
+    return;
+  }
   idx = 0;
   document.getElementById("sprintArea").classList.remove("hidden");
   renderCard();

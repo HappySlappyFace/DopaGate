@@ -146,8 +146,10 @@ class DopaGateRepositoryImpl(context: Context) : DopaGateRepository {
                 payloadJson = gson.toJson(payload)
             )
         )
+        dao.hideUntilSync(card.id)
         val current = dao.getWallet() ?: WalletStateEntity(1, 0.0, 0)
-        val delta = if (isCorrect && rating > 1) 5.0 else 0.0
+        // Mirrors backend RATING_CREDITS; the server's figure (with speed/streak bonus) replaces it on sync.
+        val delta = if (!isCorrect) 0.0 else when (rating) { 2 -> 2.0; 3 -> 5.0; 4 -> 6.0; else -> 0.0 }
         dao.saveWallet(current.copy(credits = current.credits + delta))
         runCatching { syncWithServer() }
         return getWalletSummary()

@@ -287,3 +287,52 @@ def test_json_course_batch_import(client: TestClient):
     data = resp.json()
     assert data["imported"] == 1
     assert len(data["rejected"]) == 1
+
+
+def test_sprints_only_serve_due_cards(client):
+    headers = _auth_headers(client)
+    seen: set[int] = set()
+    while True:
+        sprint = client.post(
+            "/api/v1/sprints/start", headers=headers, json={"device_id": "web", "count": 5}
+        ).json()
+        if not sprint["cards"]:
+            break
+        for card in sprint["cards"]:
+            assert card["id"] not in seen, "a just-reviewed card was served again"
+            seen.add(card["id"])
+            client.post(
+                f"/api/v1/sprints/{sprint['sprint_id']}/answer",
+                headers=headers,
+                json={"card_id": card["id"], "rating": 3, "is_correct": True, "response_ms": 20000, "device_id": "web"},
+            )
+    assert sprint["next_due_at"] is not None
+    assert client.get("/api/v1/me", headers=headers).json()["due_cards_count"] == 0
+
+
+def test_credits_scale_with_rating_and_reviews_cannot_repeat(client):
+    headers = _auth_headers(client)
+    sprint = client.post(
+        "/api/v1/sprints/start", headers=headers, json={"device_id": "web", "count": 3}
+    ).json()
+    # Second open sprint (another tab/device) receives the same due cards.
+    other = client.post(
+        "/api/v1/sprints/start", headers=headers, json={"device_id": "pixel", "count": 3}
+    ).json()
+
+    awarded = {}
+    for card, rating in zip(sprint["cards"], (2, 3, 4)):
+        res = client.post(
+            f"/api/v1/sprints/{sprint['sprint_id']}/answer",
+            headers=headers,
+            json={"card_id": card["id"], "rating": rating, "is_correct": True, "response_ms": 20000, "device_id": "web"},
+        )
+        awarded[rating] = res.json()["credits_awarded"]
+    assert awarded[2] < awarded[3] < awarded[4]
+
+    repeat = client.post(
+        f"/api/v1/sprints/{other['sprint_id']}/answer",
+        headers=headers,
+        json={"card_id": sprint["cards"][2]["id"], "rating": 4, "is_correct": True, "response_ms": 20000, "device_id": "pixel"},
+    )
+    assert repeat.status_code == 409

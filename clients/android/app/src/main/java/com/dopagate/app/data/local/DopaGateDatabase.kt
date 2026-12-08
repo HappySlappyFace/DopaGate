@@ -68,8 +68,12 @@ data class WalletStateEntity(
 
 @Dao
 interface DopaGateDao {
-    @Query("SELECT * FROM cards WHERE status = 'active' ORDER BY dueAt ASC LIMIT :limit")
+    @Query("SELECT * FROM cards WHERE status = 'active' AND julianday(dueAt) <= julianday('now') ORDER BY dueAt ASC LIMIT :limit")
     suspend fun getDueCards(limit: Int): List<CardEntity>
+
+    // The server owns FSRS scheduling; hide an answered card until the next sync brings its real due date.
+    @Query("UPDATE cards SET dueAt = '9999-12-31T00:00:00Z' WHERE id = :cardId")
+    suspend fun hideUntilSync(cardId: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCards(cards: List<CardEntity>)
