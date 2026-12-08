@@ -10,6 +10,7 @@ DopaGate Arch Linux + KDE Plasma Daemon & Always-On-Top Quiz Overlay.
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import shutil
@@ -156,13 +157,83 @@ def running_process_names() -> set[str]:
     return names
 
 
+def _ppid(pid: int) -> int | None:
+    try:
+        # Field 4 of /proc/<pid>/stat; split after ")" since comm may contain spaces.
+        return int((Path("/proc") / str(pid) / "stat").read_text().rsplit(")", 1)[1].split()[1])
+    except Exception:
+        return None
+
+
+def gated_pids(pattern: str) -> set[int]:
+    """PIDs of this user's processes matching pattern, plus all their descendants (Steam -> game)."""
+    uid = os.getuid()
+    roots: set[int] = set()
+    parent: dict[int, int] = {}
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        try:
+            if entry.stat().st_uid != uid:
+                continue
+            comm = (entry / "comm").read_text().strip().lower()
+        except Exception:
+            continue
+        pp = _ppid(pid)
+        if pp is not None:
+            parent[pid] = pp
+        if comm and (pattern == comm or pattern in comm):
+            roots.add(pid)
+    result = set(roots)
+    changed = True
+    while changed:
+        changed = False
+        for pid, pp in parent.items():
+            if pp in result and pid not in result:
+                result.add(pid)
+                changed = True
+    result.discard(os.getpid())
+    return result
+
+
+# pattern -> PIDs we SIGSTOPped. Always resumed on exit so a crash never leaves games frozen.
+_frozen: dict[str, set[int]] = {}
+
+
+def freeze(pattern: str) -> None:
+    pids = gated_pids(pattern)
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGSTOP)
+        except (ProcessLookupError, PermissionError):
+            pass
+    _frozen.setdefault(pattern, set()).update(pids)
+
+
+def thaw(pattern: str) -> None:
+    for pid in _frozen.pop(pattern, set()):
+        try:
+            os.kill(pid, signal.SIGCONT)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
+def thaw_all(*_args) -> None:
+    for pattern in list(_frozen):
+        thaw(pattern)
+
+
 def send_kde_notify(title: str, body: str) -> None:
     if shutil.which("notify-send"):
         subprocess.Popen(["notify-send", "-a", "DopaGate", title, body])
 
 
-def show_overlay_qt(client: DopaGateClient, reason: str, blocked_proc: str | None = None) -> None:
-    """Launch a Qt6 always-on-top sprint/gate overlay (falls back to Tkinter if PySide6 missing)."""
+def show_overlay_qt(client: DopaGateClient, reason: str, rule: dict | None = None) -> bool:
+    """Always-on-top sprint overlay. With a gated rule, offers an explicit paid unlock.
+
+    Returns True if the user bought an unlock. Never spends credits without a click.
+    """
     try:
         from PySide6.QtCore import Qt
         from PySide6.QtGui import QKeySequence, QShortcut
@@ -175,8 +246,9 @@ def show_overlay_qt(client: DopaGateClient, reason: str, blocked_proc: str | Non
             QWidget,
         )
     except ImportError:
-        show_overlay_tk(client, reason, blocked_proc)
-        return
+        # A frozen game can only be unlocked from this overlay, so there is no degraded fallback.
+        send_kde_notify("DopaGate", "PySide6 missing: sudo pacman -S python-pyside6")
+        raise
 
     app = QApplication.instance() or QApplication(sys.argv)
     me = client.me()
@@ -202,16 +274,36 @@ def show_overlay_qt(client: DopaGateClient, reason: str, blocked_proc: str | Non
     header.setStyleSheet("color: #8b949e; font-size: 13px; font-weight: 600;")
     layout.addWidget(header)
 
-    if blocked_proc and me["credits"] >= 15:
-        pass_btn = QPushButton(f"🎮 Spend 15 cr → 90m Uninterrupted Pass for {blocked_proc}")
+    result = {"unlocked": False}
+    unlock_cost = (rule or {}).get("pass_cost")
+
+    def refresh_unlock(balance: float) -> None:
+        if rule and unlock_cost is not None:
+            pass_btn.setEnabled(balance >= unlock_cost)
+
+    if rule:
+        if unlock_cost is not None:
+            text = f"Unlock {rule['label']} for {rule['pass_minutes']} min · {unlock_cost:g} credits"
+        else:
+            text = f"Unlock {rule['label']} (burst)"
+        pass_btn = QPushButton(text)
         pass_btn.setStyleSheet("background: #163322; border-color: #3fb950; color: #7ee787;")
+        unlock_msg = QLabel(f"{rule['label']} is paused until you unlock it.")
+        unlock_msg.setStyleSheet("color: #8b949e; font-size: 13px;")
 
         def buy_pass():
-            client.request_lease(blocked_proc, pass_type="deep_pass")
+            try:
+                client.request_lease(rule["pattern"], pass_type="deep_pass" if unlock_cost is not None else "burst")
+            except Exception as exc:
+                unlock_msg.setText(f"Unlock failed: {exc}")
+                return
+            result["unlocked"] = True
             win.close()
 
         pass_btn.clicked.connect(buy_pass)
         layout.addWidget(pass_btn)
+        layout.addWidget(unlock_msg)
+        refresh_unlock(me["credits"])
 
     q_label = QLabel()
     q_label.setWordWrap(True)
@@ -238,8 +330,11 @@ def show_overlay_qt(client: DopaGateClient, reason: str, blocked_proc: str | Non
     slop_btn.setStyleSheet("background: #3d181a; border-color: #f85149; color: #ffa198;")
     why_btn = QPushButton("Why?")
     why_btn.hide()
+    close_btn = QPushButton("Not now (Esc)")
+    close_btn.clicked.connect(win.close)
     footer.addWidget(slop_btn)
     footer.addWidget(why_btn)
+    footer.addWidget(close_btn)
     layout.addLayout(footer)
 
     state = {"idx": 0, "started": time.monotonic()}
@@ -257,12 +352,10 @@ def show_overlay_qt(client: DopaGateClient, reason: str, blocked_proc: str | Non
         why_btn.hide()
 
         if state["idx"] >= len(sprint["cards"]):
-            if blocked_proc:
-                try:
-                    client.request_lease(blocked_proc, pass_type="deep_pass")
-                except Exception:
-                    pass
-            win.close()
+            if not rule:
+                win.close()
+                return
+            q_label.setText("Sprint done." if sprint["cards"] else "Nothing due right now.")
             return
 
         card = sprint["cards"][state["idx"]]
@@ -294,10 +387,13 @@ def show_overlay_qt(client: DopaGateClient, reason: str, blocked_proc: str | Non
             btn_box.addWidget(rev)
 
     def handle_answer(is_correct: bool, rating: int):
+        if state["idx"] >= len(sprint["cards"]):
+            return
         card = sprint["cards"][state["idx"]]
         ms = int((time.monotonic() - state["started"]) * 1000)
         res = client.submit_answer(sprint["sprint_id"], card["id"], rating, is_correct, ms)
         header.setText(f"⚡ {reason}  |  Credits: {res['new_balance']} (+{res['credits_awarded']})  |  Streak: {res['streak_count']}d")
+        refresh_unlock(res["new_balance"])
         state["idx"] += 1
         render()
 
@@ -316,67 +412,17 @@ def show_overlay_qt(client: DopaGateClient, reason: str, blocked_proc: str | Non
     why_btn.clicked.connect(lambda: why_label.setVisible(not why_label.isVisible()))
     QShortcut(QKeySequence("F"), win).activated.connect(handle_slop)
 
+    QShortcut(QKeySequence("Esc"), win).activated.connect(win.close)
+
     render()
     win.show()
     app.exec()
-
-
-def show_overlay_tk(client: DopaGateClient, reason: str, blocked_proc: str | None = None) -> None:
-    """Fallback Tkinter overlay if PySide6 isn't installed yet."""
-    import tkinter as tk
-
-    sprint = client.start_sprint(count=5)
-    root = tk.Tk()
-    root.title("DopaGate Sprint")
-    root.attributes("-topmost", True)
-    root.configure(bg="#0d1117")
-    root.geometry("580x380")
-
-    q_var = tk.StringVar()
-    lbl = tk.Label(root, textvariable=q_var, wraplength=540, fg="#e6edf3", bg="#0d1117", font=("Sans", 14, "bold"))
-    lbl.pack(pady=18, padx=16)
-
-    frame = tk.Frame(root, bg="#0d1117")
-    frame.pack(fill="both", expand=True, padx=16)
-
-    idx = [0]
-
-    def step():
-        for w in frame.winfo_children():
-            w.destroy()
-        if idx[0] >= len(sprint["cards"]):
-            root.destroy()
-            return
-        c = sprint["cards"][idx[0]]
-        q_var.set(f"{reason}\n\n[{idx[0] + 1}/{len(sprint['cards'])}] {c['question']}")
-        if c["card_type"] == "mcq" and c["options"]:
-            for opt in c["options"]:
-                tk.Button(
-                    frame,
-                    text=opt,
-                    command=lambda o=opt: (
-                        client.submit_answer(sprint["sprint_id"], c["id"], 3 if o == c["answer"] else 1, o == c["answer"], 2500),
-                        idx.__setitem__(0, idx[0] + 1),
-                        step(),
-                    ),
-                ).pack(fill="x", pady=3)
-        else:
-            tk.Label(frame, text=f"Answer: {c['answer']}", fg="#3fb950", bg="#0d1117").pack(pady=8)
-            tk.Button(
-                frame,
-                text="Got it -> Next",
-                command=lambda: (
-                    client.submit_answer(sprint["sprint_id"], c["id"], 3, True, 2500),
-                    idx.__setitem__(0, idx[0] + 1),
-                    step(),
-                ),
-            ).pack(pady=6)
-
-    step()
-    root.mainloop()
+    return result["unlocked"]
 
 
 def run_daemon() -> None:
+    atexit.register(thaw_all)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # runs atexit -> thaw_all
     cfg = load_config()
     client = DopaGateClient(cfg)
     last_sprint_ts = time.monotonic()
@@ -395,16 +441,23 @@ def run_daemon() -> None:
             interrupt_free_active = any(l.get("interrupt_free") for l in leases)
             active_patterns = {l["target_pattern"].lower() for l in leases}
 
-            # 1. Check gated desktop apps / games
+            # 1. Gated desktop apps / games: frozen (SIGSTOP) until an unlock is active.
+            #    Re-checked every poll, so an expired unlock re-freezes the game.
             for rule in rules:
                 pat = rule["pattern"].lower()
-                if any(pat == p or pat in p for p in procs) and pat not in active_patterns:
-                    now = time.monotonic()
-                    if now - alerted_procs.get(pat, 0) > 60:
-                        alerted_procs[pat] = now
-                        send_kde_notify("DopaGate Tollbooth", f"Unlock {rule['label']} with a 2-min sprint or Gaming Pass.")
-                        show_overlay_qt(client, f"Unlock {rule['label']}", blocked_proc=pat)
-                        last_sprint_ts = time.monotonic()
+                if pat in active_patterns:
+                    thaw(pat)
+                    continue
+                if not any(pat == p or pat in p for p in procs):
+                    continue
+                freeze(pat)
+                now = time.monotonic()
+                if now - alerted_procs.get(pat, 0) > 60:
+                    alerted_procs[pat] = now
+                    send_kde_notify("DopaGate", f"{rule['label']} is paused. Do a sprint or unlock it.")
+                    if show_overlay_qt(client, f"Unlock {rule['label']}", rule={**rule, "pattern": pat}):
+                        thaw(pat)
+                    last_sprint_ts = time.monotonic()
 
             # 2. Periodic micro-sprint (paused while gaming pass active or user is idle)
             if not interrupt_free_active and idle_s < cfg["idle_pause_seconds"]:
