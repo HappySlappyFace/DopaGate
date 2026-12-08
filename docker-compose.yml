@@ -1,0 +1,32 @@
+services:
+  dopagate-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dopagate-api
+    restart: unless-stopped
+    ports:
+      - "${DOPAGATE_PORT:-8420}:8420"
+    environment:
+      DOPAGATE_DB_PATH: /data/dopagate.db
+      DOPAGATE_JWT_SECRET: ${DOPAGATE_JWT_SECRET:-change-this-to-a-long-random-secret}
+      DOPAGATE_ADMIN_USER: ${DOPAGATE_ADMIN_USER:-hsf003}
+      DOPAGATE_ADMIN_PASS: ${DOPAGATE_ADMIN_PASS:-dopagate-local}
+      LLM_ENABLED: ${LLM_ENABLED:-false}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      MAX_AI_CARDS_PER_DAY: ${MAX_AI_CARDS_PER_DAY:-10}
+    volumes:
+      - dopagate_data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8420/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  dopagate_data:

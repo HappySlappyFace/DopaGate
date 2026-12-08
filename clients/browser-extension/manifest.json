@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "DopaGate — Dopamine Tollbooth",
+  "version": "0.1.0",
+  "description": "Gate high-dopamine sites behind 2-minute FSRS micro-sprints synced with your DopaGate server.",
+  "permissions": ["storage", "tabs", "webNavigation", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "DopaGate"
+  }
+}

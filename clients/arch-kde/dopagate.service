@@ -1,0 +1,12 @@
+[Unit]
+Description=DopaGate KDE Micro-Learning & Dopamine Tollbooth Daemon
+After=graphical-session.target network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/share/dopagate/dopagate_kde.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

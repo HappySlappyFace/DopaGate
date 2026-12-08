@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DopaGate — Dopamine Tollbooth</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .between { justify-content: space-between; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    h1, h2, h3 { margin: 0 0 10px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px;
+      background: #21262d; border: 1px solid var(--border);
+      font-size: 13px; font-weight: 600;
+    }
+    .pill.green { color: var(--green); border-color: #238636; }
+    .pill.amber { color: var(--amber); border-color: #9e6a03; }
+    .pill.purple { color: var(--purple); border-color: #8957e5; }
+    button {
+      background: #21262d; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #1f6feb; border-color: #388bfd; }
+    button.danger { background: #3d181a; border-color: var(--red); color: #ffa198; }
+    button.good { background: #163322; border-color: var(--green); color: #7ee787; }
+    input, textarea, select {
+      width: 100%; background: #0d1117; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px;
+      font-family: inherit;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .opt-btn { width: 100%; text-align: left; padding: 12px; font-size: 15px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .hidden { display: none !important; }
+    .q-text { font-size: 20px; font-weight: 700; margin: 12px 0; }
+    .why-box { margin-top: 10px; padding: 10px; border-radius: 8px; background: #0d1117; border: 1px solid var(--border); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="row between" style="margin-bottom: 16px;">
+      <div>
+        <h1>⚡ DopaGate</h1>
+        <div class="muted">2-minute learning sprints. Expensive scrolling, cheap deep gaming.</div>
+      </div>
+      <div id="statsBar" class="row hidden">
+        <span class="pill green" id="creditsPill">0 credits</span>
+        <span class="pill amber" id="streakPill">0d streak</span>
+        <span class="pill purple" id="duePill">0 due</span>
+        <button onclick="logout()">Sign out</button>
+      </div>
+    </div>
+
+    <div id="loginPanel" class="panel" style="max-width: 420px; margin: 40px auto;">
+      <h2>Sign In</h2>
+      <p class="muted">Default local credentials: <code>hsf003</code> / <code>dopagate-local</code></p>
+      <div style="display: grid; gap: 10px;">
+        <input id="username" placeholder="Username" value="hsf003" />
+        <input id="password" type="password" placeholder="Password" value="dopagate-local" />
+        <button class="primary" onclick="login()">Connect</button>
+        <div id="loginErr" class="muted" style="color: var(--red);"></div>
+      </div>
+    </div>
+
+    <div id="appArea" class="hidden">
+      <div class="panel">
+        <div class="row between">
+          <div>
+            <h2>2-Minute Sprint</h2>
+            <div class="muted">Keys: <code>1-4</code> answer · <code>Space</code> reveal · <code>F</code> flag AI slop</div>
+          </div>
+          <button class="primary" onclick="startSprint()">Start 5-Card Sprint</button>
+        </div>
+
+        <div id="sprintBox" class="hidden" style="margin-top: 16px;">
+          <div class="row between">
+            <span class="pill" id="sprintProgress">1 / 5</span>
+            <button class="danger" onclick="flagSlop()">🗑 Slop / Too Long (F)</button>
+          </div>
+          <div class="q-text" id="qText"></div>
+          <div id="mcqOptions" style="display: grid; gap: 8px;"></div>
+          <div id="recallBox" class="hidden">
+            <button id="revealBtn" class="primary" onclick="revealAnswer()">Reveal Answer (Space)</button>
+            <div id="answerBox" class="hidden" style="margin-top: 12px;">
+              <div style="font-size: 18px; font-weight: 700; color: var(--green);" id="ansText"></div>
+              <div class="row" style="margin-top: 10px;">
+                <button class="danger" onclick="rateCard(1, false)">1 · Again</button>
+                <button onclick="rateCard(2, true)">2 · Hard</button>
+                <button class="good" onclick="rateCard(3, true)">3 · Good</button>
+                <button class="primary" onclick="rateCard(4, true)">4 · Easy</button>
+              </div>
+            </div>
+          </div>
+          <div id="feedbackRow" class="hidden" style="margin-top: 12px;">
+            <span id="feedbackBadge" class="pill"></span>
+            <button id="whyBtn" class="hidden" onclick="toggleWhy()">Why?</button>
+            <button class="primary" onclick="nextCard()">Next →</button>
+            <div id="whyBox" class="why-box hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="panel">
+          <h3>🎮 Dopamine Pricing & Leases</h3>
+          <div id="tiersList" style="display: grid; gap: 10px;"></div>
+          <div style="margin-top: 12px;" class="row">
+            <button class="good" onclick="buyLease('steam', 'arch_proc', 'deep_pass')">Buy 90m Gaming Pass (15 cr)</button>
+            <button class="danger" onclick="buyLease('instagram.com', 'web', 'burst')">8m Instagram Burst</button>
+          </div>
+          <div id="leaseMsg" class="muted" style="margin-top: 8px;"></div>
+        </div>
+
+        <div class="panel">
+          <h3>📥 Fast Micro-Card Import</h3>
+          <p class="muted">Format: <code>Question :: Answer :: Optional 1-line why</code></p>
+          <select id="deckSelect" style="margin-bottom: 8px;"></select>
+          <textarea id="mdInput" rows="4" placeholder="What does chmod +x do? :: Marks file executable :: Grants execute permission bit"></textarea>
+          <button style="margin-top: 8px;" onclick="importMd()">Import (Anti-Slop Checked)</button>
+          <div id="importMsg" class="muted" style="margin-top: 8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('dopagate_token') || '';
+    let sprint = null;
+    let cardIdx = 0;
+    let cardStartMs = 0;
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw { status: res.status, data };
+      return data;
+    }
+
+    async function login() {
+      document.getElementById('loginErr').textContent = '';
+      try {
+        const res = await api('/api/v1/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value,
+          }),
+        });
+        token = res.access_token;
+        localStorage.setItem('dopagate_token', token);
+        await boot();
+      } catch (e) {
+        document.getElementById('loginErr').textContent = e.data?.detail || 'Login failed';
+      }
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('dopagate_token');
+      location.reload();
+    }
+
+    async function boot() {
+      if (!token) return;
+      try {
+        const me = await api('/api/v1/me');
+        document.getElementById('loginPanel').classList.add('hidden');
+        document.getElementById('appArea').classList.remove('hidden');
+        document.getElementById('statsBar').classList.remove('hidden');
+        document.getElementById('creditsPill').textContent = `${me.credits} credits`;
+        document.getElementById('streakPill').textContent = `${me.streak_count}d streak`;
+        document.getElementById('duePill').textContent = `${me.due_cards_count} due`;
+
+        const [tiers, decks] = await Promise.all([api('/api/v1/tiers'), api('/api/v1/decks')]);
+        document.getElementById('tiersList').innerHTML = tiers.map(t => `
+          <div style="border:1px solid var(--border);border-radius:8px;padding:10px;">
+            <strong>${t.name}</strong>
+            <div class="muted">${t.credits_per_minute} cr/min · max ${t.max_unlock_minutes}m${t.pass_cost ? ` · Deep Pass: ${t.pass_cost} cr / ${t.pass_minutes}m` : ''}</div>
+          </div>
+        `).join('');
+        document.getElementById('deckSelect').innerHTML = decks.map(d => `<option value="${d.id}">${d.name} (${d.active_cards})</option>`).join('');
+      } catch {
+        logout();
+      }
+    }
+
+    async function startSprint() {
+      sprint = await api('/api/v1/sprints/start', { method: 'POST', body: JSON.stringify({ device_id: 'web', count: 5 }) });
+      cardIdx = 0;
+      document.getElementById('sprintBox').classList.remove('hidden');
+      renderCard();
+    }
+
+    function renderCard() {
+      if (!sprint || cardIdx >= sprint.cards.length) {
+        document.getElementById('sprintBox').classList.add('hidden');
+        boot();
+        return;
+      }
+      const c = sprint.cards[cardIdx];
+      cardStartMs = Date.now();
+      document.getElementById('sprintProgress').textContent = `${cardIdx + 1} / ${sprint.cards.length}`;
+      document.getElementById('qText').textContent = c.question.replace(/\{\{c\d+::(.*?)\}\}/g, '____');
+      document.getElementById('feedbackRow').classList.add('hidden');
+      document.getElementById('whyBox').classList.add('hidden');
+      document.getElementById('whyBtn').classList.add('hidden');
+
+      const mcq = document.getElementById('mcqOptions');
+      const recall = document.getElementById('recallBox');
+      if (c.card_type === 'mcq' && c.options.length) {
+        recall.classList.add('hidden');
+        mcq.classList.remove('hidden');
+        mcq.innerHTML = c.options.map((opt, idx) => `
+          <button class="opt-btn" onclick="answerMcq(${idx})">${idx + 1}. ${opt}</button>
+        `).join('');
+      } else {
+        mcq.classList.add('hidden');
+        recall.classList.remove('hidden');
+        document.getElementById('revealBtn').classList.remove('hidden');
+        document.getElementById('answerBox').classList.add('hidden');
+        document.getElementById('ansText').textContent = c.answer;
+      }
+    }
+
+    async function answerMcq(idx) {
+      const c = sprint.cards[cardIdx];
+      const chosen = c.options[idx];
+      const correct = chosen === c.answer;
+      await submitAnswer(correct ? 3 : 1, correct, c);
+    }
+
+    function revealAnswer() {
+      document.getElementById('revealBtn').classList.add('hidden');
+      document.getElementById('answerBox').classList.remove('hidden');
+    }
+
+    async function rateCard(rating, isCorrect) {
+      await submitAnswer(rating, isCorrect, sprint.cards[cardIdx]);
+    }
+
+    async function submitAnswer(rating, isCorrect, c) {
+      const res = await api(`/api/v1/sprints/${sprint.sprint_id}/answer`, {
+        method: 'POST',
+        body: JSON.stringify({
+          card_id: c.id,
+          rating,
+          is_correct: isCorrect,
+          response_ms: Date.now() - cardStartMs,
+          device_id: 'web',
+        }),
+      });
+      document.getElementById('creditsPill').textContent = `${res.new_balance} credits`;
+      const badge = document.getElementById('feedbackBadge');
+      badge.textContent = isCorrect ? `+${res.credits_awarded} cr · Answer: ${c.answer}` : `Answer: ${c.answer} (+${res.credits_awarded} cr)`;
+      badge.className = `pill ${isCorrect ? 'green' : 'amber'}`;
+      if (c.explanation) {
+        document.getElementById('whyBtn').classList.remove('hidden');
+        document.getElementById('whyBox').textContent = c.explanation;
+      }
+      document.getElementById('feedbackRow').classList.remove('hidden');
+    }
+
+    function toggleWhy() {
+      document.getElementById('whyBox').classList.toggle('hidden');
+    }
+
+    function nextCard() {
+      cardIdx += 1;
+      renderCard();
+    }
+
+    async function flagSlop() {
+      const c = sprint.cards[cardIdx];
+      const res = await api(`/api/v1/cards/${c.id}/flag-slop?sprint_id=${sprint.sprint_id}`, { method: 'POST' });
+      if (res.replacement_card) {
+        sprint.cards[cardIdx] = res.replacement_card;
+      } else {
+        cardIdx += 1;
+      }
+      renderCard();
+    }
+
+    async function buyLease(target, platform, passType) {
+      const msg = document.getElementById('leaseMsg');
+      try {
+        const res = await api('/api/v1/leases/request', {
+          method: 'POST',
+          body: JSON.stringify({ target, platform, device_id: 'web', pass_type: passType }),
+        });
+        msg.textContent = `Active ${res.duration_minutes}m pass for ${res.target_pattern} (spent ${res.credits_spent} cr, interrupt-free: ${res.interrupt_free})`;
+        boot();
+      } catch (e) {
+        msg.textContent = e.data?.detail?.message || 'Not enough credits — do a 2-min sprint!';
+      }
+    }
+
+    async function importMd() {
+      const deck_id = Number(document.getElementById('deckSelect').value);
+      const content = document.getElementById('mdInput').value;
+      const res = await api('/api/v1/cards/import/markdown', {
+        method: 'POST',
+        body: JSON.stringify({ deck_id, content }),
+      });
+      document.getElementById('importMsg').textContent = `Imported ${res.imported} cards, rejected ${res.rejected.length} slop/verbose lines.`;
+      boot();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (!sprint || document.getElementById('sprintBox').classList.contains('hidden')) return;
+      if (['1', '2', '3', '4'].includes(e.key)) {
+        const btns = document.querySelectorAll('#mcqOptions .opt-btn');
+        const idx = Number(e.key) - 1;
+        if (!document.getElementById('mcqOptions').classList.contains('hidden') && btns[idx]) {
+          btns[idx].click();
+        }
+      } else if (e.code === 'Space' && !document.getElementById('revealBtn').classList.contains('hidden')) {
+        e.preventDefault();
+        revealAnswer();
+      } else if (e.key.toLowerCase() === 'f') {
+        flagSlop();
+      }
+    });
+
+    boot();
+  </script>
+</body>
+</html>

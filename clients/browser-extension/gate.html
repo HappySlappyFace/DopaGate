@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DopaGate Tollbooth</title>
+  <style>
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #0d1117; color: #e6edf3; display: grid; place-items: center; min-height: 100vh; }
+    .card { width: min(640px, 92vw); background: #161b22; border: 1px solid #30363d; border-radius: 14px; padding: 24px; }
+    .muted { color: #8b949e; font-size: 13px; }
+    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px; padding: 10px 14px; font-weight: 600; cursor: pointer; }
+    button:hover { border-color: #58a6ff; }
+    button.primary { background: #1f6feb; border-color: #388bfd; }
+    button.danger { background: #3d181a; border-color: #f85149; color: #ffa198; }
+    .opt { width: 100%; text-align: left; margin-top: 8px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="muted" id="meta"></div>
+    <h2 id="title" style="margin: 8px 0 4px;">Site Gated by DopaGate</h2>
+    <div class="muted" id="pricing"></div>
+
+    <div class="row">
+      <button class="primary" id="unlockBtn">Spend Credits to Unlock</button>
+      <button id="sprintBtn">Start 2-Min Sprint (+Credits)</button>
+    </div>
+    <div id="statusMsg" class="muted" style="margin-top: 10px; color: #f85149;"></div>
+
+    <div id="sprintArea" class="hidden" style="margin-top: 20px; border-top: 1px solid #30363d; padding-top: 16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="muted" id="prog"></span>
+        <button class="danger" id="slopBtn">🗑 Slop (F)</button>
+      </div>
+      <h3 id="question" style="margin: 12px 0;"></h3>
+      <div id="options"></div>
+      <div id="recall" class="hidden">
+        <button class="primary" id="revealBtn">Reveal Answer (Space)</button>
+        <div id="ansArea" class="hidden" style="margin-top: 10px;">
+          <div id="ansText" style="color: #3fb950; font-weight: 700;"></div>
+          <div class="row">
+            <button data-r="1" data-ok="0">Again</button>
+            <button data-r="2" data-ok="1">Hard</button>
+            <button data-r="3" data-ok="1">Good</button>
+            <button data-r="4" data-ok="1">Easy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="gate.js"></script>
+</body>
+</html>
