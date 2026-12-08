@@ -147,7 +147,7 @@ class DopaGateRepositoryImpl(context: Context) : DopaGateRepository {
             )
         )
         val current = dao.getWallet() ?: WalletStateEntity(1, 0.0, 0)
-        val delta = if (isCorrect) 5.5 else 1.5
+        val delta = if (isCorrect && rating > 1) 5.0 else 0.0
         dao.saveWallet(current.copy(credits = current.credits + delta))
         runCatching { syncWithServer() }
         return getWalletSummary()

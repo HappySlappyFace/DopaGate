@@ -8,6 +8,7 @@ let cfg = null;
 let sprint = null;
 let idx = 0;
 let cardStart = 0;
+let cardAnswered = false;
 
 async function api(path, opts = {}) {
   const res = await fetch(`${cfg.serverUrl}${path}`, {
@@ -64,6 +65,7 @@ function renderCard() {
   }
   const c = sprint.cards[idx];
   cardStart = Date.now();
+  cardAnswered = false;
   document.getElementById("prog").textContent = `Card ${idx + 1} / ${sprint.cards.length}`;
   document.getElementById("question").textContent = c.question;
   const optsEl = document.getElementById("options");
@@ -97,6 +99,9 @@ document.querySelectorAll("#ansArea button[data-r]").forEach((btn) => {
 });
 
 async function submit(rating, isCorrect) {
+  if (cardAnswered) return;
+  cardAnswered = true;
+  document.querySelectorAll("#options button, #ansArea button").forEach((b) => { b.disabled = true; });
   const c = sprint.cards[idx];
   await api(`/api/v1/sprints/${sprint.sprint_id}/answer`, {
     method: "POST",

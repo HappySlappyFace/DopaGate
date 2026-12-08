@@ -128,7 +128,8 @@ CREATE TABLE IF NOT EXISTS sprint_answers (
     is_correct INTEGER NOT NULL,
     response_ms INTEGER NOT NULL DEFAULT 0,
     credits_awarded REAL NOT NULL DEFAULT 0.0,
-    answered_at TEXT NOT NULL
+    answered_at TEXT NOT NULL,
+    UNIQUE(sprint_id, card_id)
 );
 
 CREATE TABLE IF NOT EXISTS leases (
@@ -292,6 +293,18 @@ def init_db(db_path: str | None = None) -> None:
     """Initialize database schema and seed defaults idempotently."""
     with db_session(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        # Ensure unique (sprint_id, card_id) even on pre-existing DB volumes
+        conn.execute(
+            """
+            DELETE FROM sprint_answers
+            WHERE id NOT IN (
+                SELECT MIN(id) FROM sprint_answers GROUP BY sprint_id, card_id
+            )
+            """
+        )
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_sprint_answers_unique ON sprint_answers(sprint_id, card_id)"
+        )
         now = utc_iso()
 
         # Default admin user

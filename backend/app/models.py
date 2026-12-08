@@ -46,6 +46,20 @@ class MarkdownImportRequest(BaseModel):
     content: str
 
 
+class JsonImportCardItem(BaseModel):
+    card_type: Literal["mcq", "cloze", "flashcard"] = "flashcard"
+    question: str
+    answer: str
+    options: list[str] = Field(default_factory=list)
+    explanation: str = ""
+
+
+class JsonImportRequest(BaseModel):
+    deck_id: int | None = None
+    deck_name: str | None = Field(default=None, min_length=1, max_length=80)
+    cards: list[JsonImportCardItem] = Field(min_length=1, max_length=200)
+
+
 class AIGenerateRequest(BaseModel):
     deck_id: int
     topic: str = Field(min_length=2, max_length=120)

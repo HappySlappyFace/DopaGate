@@ -143,10 +143,13 @@
 
         <div class="panel">
           <h3>📥 Fast Micro-Card Import</h3>
-          <p class="muted">Format: <code>Question :: Answer :: Optional 1-line why</code></p>
+          <p class="muted">Paste Markdown (<code>Question :: Answer :: Why</code>) or agent-generated JSON (<code>{"deck_name": "...", "cards": [...]}</code>).</p>
           <select id="deckSelect" style="margin-bottom: 8px;"></select>
-          <textarea id="mdInput" rows="4" placeholder="What does chmod +x do? :: Marks file executable :: Grants execute permission bit"></textarea>
-          <button style="margin-top: 8px;" onclick="importMd()">Import (Anti-Slop Checked)</button>
+          <textarea id="mdInput" rows="5" placeholder="What does chmod +x do? :: Marks file executable :: Grants execute permission bit"></textarea>
+          <div class="row" style="margin-top: 8px;">
+            <button onclick="importCards()">Import (Anti-Slop Checked)</button>
+            <button onclick="loadUniExample()">Load Uni Course Example</button>
+          </div>
           <div id="importMsg" class="muted" style="margin-top: 8px;"></div>
         </div>
       </div>
@@ -158,6 +161,7 @@
     let sprint = null;
     let cardIdx = 0;
     let cardStartMs = 0;
+    let cardAnswered = false;
 
     async function api(path, opts = {}) {
       const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
@@ -231,6 +235,7 @@
       }
       const c = sprint.cards[cardIdx];
       cardStartMs = Date.now();
+      cardAnswered = false;
       document.getElementById('sprintProgress').textContent = `${cardIdx + 1} / ${sprint.cards.length}`;
       document.getElementById('qText').textContent = c.question.replace(/\{\{c\d+::(.*?)\}\}/g, '____');
       document.getElementById('feedbackRow').classList.add('hidden');
@@ -254,7 +259,14 @@
       }
     }
 
+    function lockAnswerControls() {
+      document.querySelectorAll('#mcqOptions button, #answerBox button').forEach(b => { b.disabled = true; });
+    }
+
     async function answerMcq(idx) {
+      if (cardAnswered) return;
+      cardAnswered = true;
+      lockAnswerControls();
       const c = sprint.cards[cardIdx];
       const chosen = c.options[idx];
       const correct = chosen === c.answer;
@@ -267,29 +279,41 @@
     }
 
     async function rateCard(rating, isCorrect) {
+      if (cardAnswered) return;
+      cardAnswered = true;
+      lockAnswerControls();
       await submitAnswer(rating, isCorrect, sprint.cards[cardIdx]);
     }
 
     async function submitAnswer(rating, isCorrect, c) {
-      const res = await api(`/api/v1/sprints/${sprint.sprint_id}/answer`, {
-        method: 'POST',
-        body: JSON.stringify({
-          card_id: c.id,
-          rating,
-          is_correct: isCorrect,
-          response_ms: Date.now() - cardStartMs,
-          device_id: 'web',
-        }),
-      });
-      document.getElementById('creditsPill').textContent = `${res.new_balance} credits`;
-      const badge = document.getElementById('feedbackBadge');
-      badge.textContent = isCorrect ? `+${res.credits_awarded} cr · Answer: ${c.answer}` : `Answer: ${c.answer} (+${res.credits_awarded} cr)`;
-      badge.className = `pill ${isCorrect ? 'green' : 'amber'}`;
-      if (c.explanation) {
-        document.getElementById('whyBtn').classList.remove('hidden');
-        document.getElementById('whyBox').textContent = c.explanation;
+      try {
+        const res = await api(`/api/v1/sprints/${sprint.sprint_id}/answer`, {
+          method: 'POST',
+          body: JSON.stringify({
+            card_id: c.id,
+            rating,
+            is_correct: isCorrect,
+            response_ms: Date.now() - cardStartMs,
+            device_id: 'web',
+          }),
+        });
+        document.getElementById('creditsPill').textContent = `${res.new_balance} credits`;
+        const badge = document.getElementById('feedbackBadge');
+        badge.textContent = (isCorrect && rating > 1)
+          ? `+${res.credits_awarded} cr · Answer: ${c.answer}`
+          : `Wrong (0 cr) · Answer: ${c.answer}`;
+        badge.className = `pill ${(isCorrect && rating > 1) ? 'green' : 'amber'}`;
+        if (c.explanation) {
+          document.getElementById('whyBtn').classList.remove('hidden');
+          document.getElementById('whyBox').textContent = c.explanation;
+        }
+        document.getElementById('feedbackRow').classList.remove('hidden');
+      } catch (e) {
+        const badge = document.getElementById('feedbackBadge');
+        badge.textContent = e.data?.detail || 'Already answered';
+        badge.className = 'pill amber';
+        document.getElementById('feedbackRow').classList.remove('hidden');
       }
-      document.getElementById('feedbackRow').classList.remove('hidden');
     }
 
     function toggleWhy() {
@@ -326,28 +350,69 @@
       }
     }
 
-    async function importMd() {
+    function loadUniExample() {
+      document.getElementById('mdInput').value = JSON.stringify({
+        deck_name: "CS301 — Operating Systems",
+        cards: [
+          {
+            card_type: "mcq",
+            question: "Which CPU scheduling algorithm can cause starvation for long jobs?",
+            answer: "Shortest Job First",
+            options: ["Round Robin", "Shortest Job First", "FIFO", "CFS"],
+            explanation: "Continuous short arrivals prevent long jobs from running."
+          },
+          {
+            card_type: "cloze",
+            question: "A {{c1::TLB}} caches recent virtual-to-physical page translations.",
+            answer: "TLB",
+            explanation: "Translation Lookaside Buffer avoids extra page-table walks."
+          },
+          {
+            card_type: "flashcard",
+            question: "What 4 conditions are required for deadlock?",
+            answer: "Mutual exclusion, hold & wait, no preemption, circular wait",
+            explanation: "Coffman conditions; breaking any one prevents deadlock."
+          }
+        ]
+      }, null, 2);
+    }
+
+    async function importCards() {
       const deck_id = Number(document.getElementById('deckSelect').value);
-      const content = document.getElementById('mdInput').value;
-      const res = await api('/api/v1/cards/import/markdown', {
-        method: 'POST',
-        body: JSON.stringify({ deck_id, content }),
-      });
-      document.getElementById('importMsg').textContent = `Imported ${res.imported} cards, rejected ${res.rejected.length} slop/verbose lines.`;
+      const raw = document.getElementById('mdInput').value.trim();
+      let res;
+      if (raw.startsWith('{') || raw.startsWith('[')) {
+        const parsed = JSON.parse(raw);
+        const payload = Array.isArray(parsed)
+          ? { deck_id, cards: parsed }
+          : { deck_id: parsed.deck_name ? null : deck_id, ...parsed };
+        res = await api('/api/v1/cards/import/json', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        res = await api('/api/v1/cards/import/markdown', {
+          method: 'POST',
+          body: JSON.stringify({ deck_id, content: raw }),
+        });
+      }
+      document.getElementById('importMsg').textContent = `Imported ${res.imported} cards, rejected ${res.rejected.length} slop/verbose items.`;
       boot();
     }
 
     document.addEventListener('keydown', (e) => {
       if (!sprint || document.getElementById('sprintBox').classList.contains('hidden')) return;
-      if (['1', '2', '3', '4'].includes(e.key)) {
+      if (['1', '2', '3', '4'].includes(e.key) && !cardAnswered) {
         const btns = document.querySelectorAll('#mcqOptions .opt-btn');
         const idx = Number(e.key) - 1;
         if (!document.getElementById('mcqOptions').classList.contains('hidden') && btns[idx]) {
           btns[idx].click();
         }
-      } else if (e.code === 'Space' && !document.getElementById('revealBtn').classList.contains('hidden')) {
+      } else if (e.code === 'Space' && !cardAnswered && !document.getElementById('revealBtn').classList.contains('hidden')) {
         e.preventDefault();
         revealAnswer();
+      } else if (e.key === 'Enter' && cardAnswered) {
+        nextCard();
       } else if (e.key.toLowerCase() === 'f') {
         flagSlop();
       }

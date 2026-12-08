@@ -137,3 +137,66 @@ def import_anki_apkg(deck_id: int, apkg_bytes: bytes, db_path: str | None = None
             imported += 1
 
     return {"imported": imported, "rejected": rejected}
+
+
+def import_json_cards(
+    cards: list[dict],
+    deck_id: int | None = None,
+    deck_name: str | None = None,
+    db_path: str | None = None,
+) -> dict:
+    """Import structured JSON cards (e.g. from an agent digesting uni course notes) via Anti-Slop gate."""
+    if deck_id is None and not deck_name:
+        raise ValueError("Provide either deck_id or deck_name")
+
+    imported = 0
+    rejected: list[dict] = []
+    now_iso = utc_iso()
+
+    with db_session(db_path) as conn:
+        target_deck_id = deck_id
+        if target_deck_id is None and deck_name:
+            row = conn.execute("SELECT id FROM decks WHERE name = ?", (deck_name.strip(),)).fetchone()
+            if row:
+                target_deck_id = row["id"]
+            else:
+                cur = conn.execute(
+                    "INSERT INTO decks (name, description, created_at) VALUES (?, ?, ?)",
+                    (deck_name.strip(), "Imported course deck", now_iso),
+                )
+                target_deck_id = cur.lastrowid
+
+        for item in cards:
+            ctype = item.get("card_type", "flashcard")
+            res = validate_card_quality(
+                card_type=ctype,
+                question=item.get("question", ""),
+                answer=item.get("answer", ""),
+                options=item.get("options", []),
+                explanation=item.get("explanation", ""),
+                strict_ai=True,
+            )
+            if not res.ok:
+                rejected.append({"question": str(item.get("question", ""))[:70], "reasons": res.reasons})
+                continue
+
+            conn.execute(
+                """
+                INSERT INTO cards
+                (deck_id, card_type, question, answer, options_json, explanation, source, status, due_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, 'curated', 'active', ?, ?)
+                """,
+                (
+                    target_deck_id,
+                    ctype,
+                    res.cleaned_question,
+                    res.cleaned_answer,
+                    json.dumps(res.cleaned_options),
+                    res.cleaned_explanation,
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            imported += 1
+
+    return {"deck_id": target_deck_id, "imported": imported, "rejected": rejected}

@@ -17,6 +17,7 @@ from app.models import (
     AIGenerateRequest,
     CardCreate,
     DeckCreate,
+    JsonImportRequest,
     LeaseRequest,
     LoginRequest,
     MarkdownImportRequest,
@@ -34,6 +35,7 @@ from app.services.anti_slop import (
     validate_card_quality,
 )
 from app.services.economy import (
+    DuplicateSprintAnswerError,
     InsufficientCreditsError,
     build_offline_sync_bundle,
     flag_card_as_slop,
@@ -44,7 +46,7 @@ from app.services.economy import (
     start_sprint,
     submit_sprint_answer,
 )
-from app.services.importers import import_anki_apkg, import_markdown_cards
+from app.services.importers import import_anki_apkg, import_json_cards, import_markdown_cards
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -254,6 +256,18 @@ def import_markdown(body: MarkdownImportRequest, _user: dict = Depends(get_curre
     return import_markdown_cards(body.deck_id, body.content)
 
 
+@app.post("/api/v1/cards/import/json")
+def import_json(body: JsonImportRequest, _user: dict = Depends(get_current_user)):
+    try:
+        return import_json_cards(
+            cards=[c.model_dump() for c in body.cards],
+            deck_id=body.deck_id,
+            deck_name=body.deck_name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/cards/import/apkg")
 async def import_apkg(
     deck_id: int = Form(...),
@@ -313,6 +327,8 @@ def flag_slop(
 ):
     try:
         return flag_card_as_slop(user["id"], card_id, sprint_id=sprint_id)
+    except DuplicateSprintAnswerError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -338,6 +354,8 @@ def api_submit_answer(
             body.response_ms,
             body.device_id,
         )
+    except DuplicateSprintAnswerError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

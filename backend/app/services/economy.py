@@ -21,6 +21,10 @@ class InsufficientCreditsError(Exception):
         )
 
 
+class DuplicateSprintAnswerError(Exception):
+    """Raised when a card in a sprint is answered more than once or sprint is completed."""
+
+
 def _row_to_card_dict(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
@@ -211,9 +215,13 @@ def _apply_fsrs_and_credits(
     best_streak = max(user["best_streak"], streak)
     streak_mult = min(1.5, 1.0 + 0.05 * max(0, streak - 1))
 
-    base = 5.0 if is_correct else 1.5
-    speed_bonus = 1.0 if (is_correct and 0 < response_ms <= 8000) else 0.0
-    awarded = round((base + speed_bonus) * streak_mult, 2)
+    if is_correct and rating > 1:
+        base = 5.0
+        speed_bonus = 1.0 if (0 < response_ms <= 8000) else 0.0
+        awarded = round((base + speed_bonus) * streak_mult, 2)
+    else:
+        awarded = 0.0
+
     new_balance = round(user["credits"] + awarded, 2)
 
     conn.execute(
@@ -223,13 +231,14 @@ def _apply_fsrs_and_credits(
         """,
         (new_balance, streak, best_streak, today_str, user_id),
     )
-    conn.execute(
-        """
-        INSERT INTO credit_ledger (user_id, delta, balance_after, reason, device_id, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-        """,
-        (user_id, awarded, new_balance, f"sprint_card:{card_row['id']}", device_id, now_iso),
-    )
+    if awarded > 0:
+        conn.execute(
+            """
+            INSERT INTO credit_ledger (user_id, delta, balance_after, reason, device_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, awarded, new_balance, f"sprint_card:{card_row['id']}", device_id, now_iso),
+        )
 
     return awarded, new_balance, {
         "next_due_at": due_iso,
@@ -258,6 +267,19 @@ def submit_sprint_answer(
         ).fetchone()
         if not sprint:
             raise ValueError("Sprint not found")
+        if sprint["completed"]:
+            raise DuplicateSprintAnswerError("Sprint already completed")
+
+        card_ids = json.loads(sprint["card_ids_json"])
+        if card_id not in card_ids:
+            raise ValueError("Card is not part of this sprint")
+
+        already_answered = conn.execute(
+            "SELECT 1 FROM sprint_answers WHERE sprint_id = ? AND card_id = ?",
+            (sprint_id, card_id),
+        ).fetchone()
+        if already_answered:
+            raise DuplicateSprintAnswerError("Card already answered in this sprint")
 
         card_row = conn.execute("SELECT * FROM cards WHERE id = ?", (card_id,)).fetchone()
         if not card_row:
@@ -276,7 +298,6 @@ def submit_sprint_answer(
             (sprint_id, card_id, rating, int(is_correct), response_ms, awarded, now_iso),
         )
 
-        card_ids = json.loads(sprint["card_ids_json"])
         new_answered = sprint["answered_count"] + 1
         new_correct = sprint["correct_count"] + (1 if is_correct else 0)
         new_earned = round(sprint["credits_earned"] + awarded, 2)

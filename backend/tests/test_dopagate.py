@@ -217,3 +217,73 @@ def test_offline_sync_idempotency(client: TestClient):
     assert r2["processed"] == 0
     assert r2["skipped_duplicates"] == 1
     assert r2["credits"] == credits_after_first
+
+
+def test_no_infinite_credits_and_zero_for_wrong_answers(client: TestClient):
+    headers = _auth_headers(client)
+    start_balance = client.get("/api/v1/me", headers=headers).json()["credits"]
+
+    sprint = client.post(
+        "/api/v1/sprints/start",
+        headers=headers,
+        json={"device_id": "web", "count": 2},
+    ).json()
+    c1, c2 = sprint["cards"][0], sprint["cards"][1]
+
+    # Wrong answer awards 0 credits
+    wrong_resp = client.post(
+        f"/api/v1/sprints/{sprint['sprint_id']}/answer",
+        headers=headers,
+        json={"card_id": c1["id"], "rating": 1, "is_correct": False, "response_ms": 2000, "device_id": "web"},
+    )
+    assert wrong_resp.status_code == 200
+    assert wrong_resp.json()["credits_awarded"] == 0.0
+    assert wrong_resp.json()["new_balance"] == start_balance
+
+    # Correct answer awards credits once
+    ok_resp = client.post(
+        f"/api/v1/sprints/{sprint['sprint_id']}/answer",
+        headers=headers,
+        json={"card_id": c2["id"], "rating": 3, "is_correct": True, "response_ms": 2000, "device_id": "web"},
+    )
+    assert ok_resp.status_code == 200
+    assert ok_resp.json()["credits_awarded"] > 0
+    balance_after_ok = ok_resp.json()["new_balance"]
+
+    # Repeating the same card or answering a completed sprint is rejected with 409
+    dup_resp = client.post(
+        f"/api/v1/sprints/{sprint['sprint_id']}/answer",
+        headers=headers,
+        json={"card_id": c2["id"], "rating": 3, "is_correct": True, "response_ms": 1000, "device_id": "web"},
+    )
+    assert dup_resp.status_code == 409
+    assert client.get("/api/v1/me", headers=headers).json()["credits"] == balance_after_ok
+
+
+def test_json_course_batch_import(client: TestClient):
+    headers = _auth_headers(client)
+    resp = client.post(
+        "/api/v1/cards/import/json",
+        headers=headers,
+        json={
+            "deck_name": "CS301 — Operating Systems",
+            "cards": [
+                {
+                    "card_type": "mcq",
+                    "question": "Which CPU scheduling algorithm can starve long jobs?",
+                    "answer": "Shortest Job First",
+                    "options": ["Round Robin", "Shortest Job First", "FIFO", "Lottery"],
+                    "explanation": "Continuous short arrivals prevent long jobs from executing.",
+                },
+                {
+                    "card_type": "flashcard",
+                    "question": "In the fascinating world of operating systems, let's delve into a 200-char wall of text " + ("x" * 120),
+                    "answer": "Too verbose",
+                },
+            ],
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["imported"] == 1
+    assert len(data["rejected"]) == 1
