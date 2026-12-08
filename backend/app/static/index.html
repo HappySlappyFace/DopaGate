@@ -2,166 +2,423 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DopaGate — Dopamine Tollbooth</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DopaGate</title>
   <style>
     :root {
-      --bg: #0d1117;
-      --card: #161b22;
-      --border: #30363d;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --accent: #58a6ff;
-      --green: #3fb950;
-      --amber: #d29922;
-      --red: #f85149;
-      --purple: #bc8cff;
+      --rausch: #FF385C;
+      --brand-gradient: linear-gradient(to right, #E61E4D 0%, #E31C5F 50%, #D70466 100%);
+      --ink: #222222;
+      --ink-2: #6A6A6A;
+      --line: #DDDDDD;
+      --line-soft: #EBEBEB;
+      --field: #B0B0B0;
+      --wash: #F7F7F7;
+      --ok: #008A05;
+      --err: #C13515;
+      --shadow-card: 0 6px 16px rgba(0, 0, 0, 0.12);
+      --shadow-pill: 0 2px 4px rgba(0, 0, 0, 0.18);
+      --shadow-modal: 0 8px 28px rgba(0, 0, 0, 0.28);
     }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
+      font-family: "Airbnb Cereal VF", Circular, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--ink);
+      background: #fff;
+      -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
-    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-    .between { justify-content: space-between; }
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-      margin-bottom: 16px;
-    }
-    h1, h2, h3 { margin: 0 0 10px; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 11px; border-radius: 999px;
-      background: #21262d; border: 1px solid var(--border);
-      font-size: 13px; font-weight: 600;
-    }
-    .pill.green { color: var(--green); border-color: #238636; }
-    .pill.amber { color: var(--amber); border-color: #9e6a03; }
-    .pill.purple { color: var(--purple); border-color: #8957e5; }
-    button {
-      background: #21262d; color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer;
-    }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: #1f6feb; border-color: #388bfd; }
-    button.danger { background: #3d181a; border-color: var(--red); color: #ffa198; }
-    button.good { background: #163322; border-color: var(--green); color: #7ee787; }
-    input, textarea, select {
-      width: 100%; background: #0d1117; color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px;
-      font-family: inherit;
-    }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-    .opt-btn { width: 100%; text-align: left; padding: 12px; font-size: 15px; }
-    .muted { color: var(--muted); font-size: 13px; }
+    h1, h2, h3, p { margin: 0; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     .hidden { display: none !important; }
-    .q-text { font-size: 20px; font-weight: 700; margin: 12px 0; }
-    .why-box { margin-top: 10px; padding: 10px; border-radius: 8px; background: #0d1117; border: 1px solid var(--border); font-size: 14px; }
+
+    /* ---------- Header ---------- */
+    .header {
+      position: sticky; top: 0; z-index: 10;
+      background: #fff;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .header-inner {
+      max-width: 1120px; height: 80px; margin: 0 auto; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { color: var(--rausch); font-size: 22px; font-weight: 800; letter-spacing: -0.04em; }
+
+    .user-menu { position: relative; }
+    .user-menu > summary {
+      list-style: none;
+      display: flex; align-items: center; gap: 12px;
+      height: 42px; padding: 5px 5px 5px 14px;
+      border: 1px solid var(--line); border-radius: 21px;
+      font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: box-shadow 0.2s ease;
+    }
+    .user-menu > summary::-webkit-details-marker { display: none; }
+    .user-menu > summary:hover, .user-menu[open] > summary { box-shadow: var(--shadow-pill); }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: var(--ink); color: #fff;
+      font-size: 13px; font-weight: 600; text-transform: uppercase;
+    }
+    .menu {
+      position: absolute; right: 0; top: 52px; min-width: 240px;
+      padding: 8px 0; background: #fff;
+      border-radius: 12px; box-shadow: 0 2px 16px rgba(0, 0, 0, 0.12);
+    }
+    .menu-meta {
+      padding: 12px 16px; margin-bottom: 8px;
+      font-size: 14px; color: var(--ink-2);
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .menu-meta strong { color: var(--ink); }
+    .menu-item {
+      display: block; width: 100%; padding: 12px 16px;
+      background: none; border: 0; text-align: left; font-size: 14px;
+    }
+    .menu-item:hover { background: var(--wash); }
+
+    /* ---------- Buttons & text ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 14px 24px; border: 1px solid transparent; border-radius: 8px;
+      font-size: 16px; font-weight: 600; line-height: 20px; white-space: nowrap;
+      transition: transform 0.1s ease, background 0.2s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { background: var(--line); color: #fff; border-color: transparent; cursor: not-allowed; transform: none; }
+    .btn-brand { background: var(--brand-gradient); color: #fff; }
+    .btn-dark { background: var(--ink); color: #fff; }
+    .btn-dark:hover { background: #000; }
+    .btn-outline { background: #fff; border-color: var(--ink); }
+    .btn-outline:hover { background: var(--wash); }
+    .btn-block { width: 100%; }
+
+    .link {
+      padding: 0; background: none; border: 0;
+      font-weight: 600; text-decoration: underline;
+    }
+    .link:hover { color: #000; }
+
+    kbd {
+      display: inline-grid; place-items: center;
+      min-width: 22px; height: 22px; padding: 0 6px;
+      border: 1px solid var(--line); border-radius: 6px;
+      font-family: inherit; font-size: 12px; font-weight: 600; color: var(--ink);
+      background: #fff;
+    }
+    code { font-size: 14px; background: var(--wash); padding: 1px 6px; border-radius: 4px; }
+
+    .msg { font-size: 14px; }
+    .msg:empty { display: none; }
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--err); }
+
+    /* ---------- Login ---------- */
+    .auth { display: flex; justify-content: center; padding: 64px 24px; }
+    .modal {
+      width: 100%; max-width: 568px;
+      background: #fff; border-radius: 12px; box-shadow: var(--shadow-modal);
+    }
+    .modal-head {
+      height: 64px; display: grid; place-items: center;
+      font-size: 16px; font-weight: 800;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .modal-body { padding: 24px; display: grid; gap: 16px; }
+    .modal-title { font-size: 22px; line-height: 26px; font-weight: 600; margin: 8px 0; }
+
+    .field-group { border: 1px solid var(--field); border-radius: 8px; }
+    .field { display: block; position: relative; padding: 8px 12px; }
+    .field + .field { border-top: 1px solid var(--field); }
+    .field:focus-within { border-radius: 8px; box-shadow: 0 0 0 2px var(--ink); z-index: 1; }
+    .field-label { display: block; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+    .field input { width: 100%; padding: 2px 0; border: 0; outline: 0; background: none; font-size: 16px; }
+    .hint { font-size: 12px; color: var(--ink-2); }
+
+    /* ---------- Page ---------- */
+    .page { max-width: 1120px; margin: 0 auto; padding: 24px 24px 64px; }
+    .title { font-size: 26px; line-height: 30px; font-weight: 600; }
+    .subtitle { margin-top: 6px; font-size: 14px; }
+    .subtitle .sep { margin: 0 6px; }
+    .subtitle .soft { color: var(--ink-2); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 372px;
+      grid-template-areas: "sprint aside" "import aside";
+      column-gap: 80px;
+      margin-top: 24px;
+    }
+    .area-sprint { grid-area: sprint; }
+    .area-import { grid-area: import; }
+    .area-aside { grid-area: aside; }
+
+    .section { padding: 32px 0; border-top: 1px solid var(--line); }
+    .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+    .section-title { font-size: 22px; line-height: 26px; font-weight: 600; }
+    .section-sub { margin-top: 4px; color: var(--ink-2); }
+
+    .keys {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+      margin-top: 16px; font-size: 14px; color: var(--ink-2);
+    }
+    .keys span { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* ---------- Sprint card ---------- */
+    .progress { display: flex; align-items: center; gap: 16px; margin-top: 24px; font-size: 14px; color: var(--ink-2); }
+    .progress-track { flex: 1; height: 4px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
+    .progress-fill { height: 100%; width: 0; background: var(--ink); transition: width 0.3s ease; }
+
+    .question { margin: 24px 0; font-size: 22px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+
+    .options { display: grid; gap: 12px; }
+    .option {
+      display: flex; align-items: center; gap: 16px;
+      width: 100%; padding: 16px 20px;
+      background: #fff; border: 1px solid var(--line); border-radius: 12px;
+      text-align: left; font-size: 16px; overflow-wrap: anywhere;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .option:hover:not(:disabled) { border-color: var(--ink); }
+    .option:disabled { cursor: default; }
+    .option:disabled:not(.is-correct):not(.is-wrong) { color: var(--ink-2); }
+    .option.is-correct { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+    .option.is-wrong { border-color: var(--err); box-shadow: inset 0 0 0 1px var(--err); }
+
+    .answer { padding: 20px; border-radius: 12px; background: var(--wash); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+    .ratings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+    .rating {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 14px 8px;
+      background: #fff; border: 1px solid var(--line); border-radius: 12px;
+      font-weight: 600;
+      transition: border-color 0.15s ease;
+    }
+    .rating:hover:not(:disabled) { border-color: var(--ink); }
+    .rating:disabled { color: var(--ink-2); cursor: default; }
+
+    .feedback {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+      margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line-soft);
+    }
+    .feedback-left { display: flex; align-items: center; gap: 16px; }
+    .result { font-weight: 600; }
+    .result.ok { color: var(--ok); }
+    .result.miss { color: var(--err); }
+    .why { margin-top: 16px; color: var(--ink-2); }
+
+    .card-foot { margin-top: 24px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
+
+    /* ---------- Booking card ---------- */
+    .booking {
+      position: sticky; top: 112px; margin-top: 32px; padding: 24px;
+      border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-card);
+    }
+    .balance { font-size: 16px; }
+    .balance strong { font-size: 22px; font-weight: 600; }
+    .price-list { margin: 24px 0; border: 1px solid var(--field); border-radius: 8px; }
+    .price-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px; }
+    .price-row + .price-row { border-top: 1px solid var(--field); }
+    .price-name { font-size: 14px; font-weight: 600; }
+    .price-meta { font-size: 12px; color: var(--ink-2); }
+    .price { font-size: 14px; white-space: nowrap; }
+    .price strong { font-size: 16px; }
+    .fine { margin: 8px 0 16px; text-align: center; font-size: 14px; color: var(--ink-2); }
+    .booking .msg { margin-top: 16px; }
+
+    /* ---------- Import ---------- */
+    .form { display: grid; gap: 16px; margin-top: 24px; }
+    .label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+    .control {
+      width: 100%; padding: 12px;
+      background: #fff; border: 1px solid var(--field); border-radius: 8px; font-size: 16px;
+    }
+    .control:focus { outline: 0; border-color: transparent; box-shadow: 0 0 0 2px var(--ink); }
+    textarea.control { resize: vertical; font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 14px; }
+    .form-actions { display: flex; align-items: center; gap: 24px; }
+
+    @media (max-width: 1000px) {
+      .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sprint" "aside" "import"; }
+      .booking { position: static; margin: 0 0 32px; }
+    }
+    @media (max-width: 560px) {
+      .header-inner, .page { padding-left: 16px; padding-right: 16px; }
+      .section-head { flex-direction: column; }
+      .ratings { grid-template-columns: repeat(2, 1fr); }
+      .auth { padding: 24px 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="row between" style="margin-bottom: 16px;">
-      <div>
-        <h1>⚡ DopaGate</h1>
-        <div class="muted">2-minute learning sprints. Expensive scrolling, cheap deep gaming.</div>
-      </div>
-      <div id="statsBar" class="row hidden">
-        <span class="pill green" id="creditsPill">0 credits</span>
-        <span class="pill amber" id="streakPill">0d streak</span>
-        <span class="pill purple" id="duePill">0 due</span>
-        <button onclick="logout()">Sign out</button>
-      </div>
-    </div>
-
-    <div id="loginPanel" class="panel" style="max-width: 420px; margin: 40px auto;">
-      <h2>Sign In</h2>
-      <p class="muted">Default local credentials: <code>hsf003</code> / <code>dopagate-local</code></p>
-      <div style="display: grid; gap: 10px;">
-        <input id="username" placeholder="Username" value="hsf003" />
-        <input id="password" type="password" placeholder="Password" value="dopagate-local" />
-        <button class="primary" onclick="login()">Connect</button>
-        <div id="loginErr" class="muted" style="color: var(--red);"></div>
-      </div>
-    </div>
-
-    <div id="appArea" class="hidden">
-      <div class="panel">
-        <div class="row between">
-          <div>
-            <h2>2-Minute Sprint</h2>
-            <div class="muted">Keys: <code>1-4</code> answer · <code>Space</code> reveal · <code>F</code> flag AI slop</div>
-          </div>
-          <button class="primary" onclick="startSprint()">Start 5-Card Sprint</button>
+  <header class="header">
+    <div class="header-inner">
+      <span class="logo">dopagate</span>
+      <details class="user-menu hidden" id="userMenu">
+        <summary aria-label="Account menu">
+          <span id="menuBalance">0 credits</span>
+          <span class="avatar" id="avatar" aria-hidden="true"></span>
+        </summary>
+        <div class="menu">
+          <div class="menu-meta">Signed in as <strong id="menuUser"></strong></div>
+          <button class="menu-item" type="button" id="logoutBtn">Log out</button>
         </div>
+      </details>
+    </div>
+  </header>
 
-        <div id="sprintBox" class="hidden" style="margin-top: 16px;">
-          <div class="row between">
-            <span class="pill" id="sprintProgress">1 / 5</span>
-            <button class="danger" onclick="flagSlop()">🗑 Slop / Too Long (F)</button>
+  <main id="loginView" class="auth">
+    <div class="modal">
+      <div class="modal-head">Log in</div>
+      <form class="modal-body" id="loginForm">
+        <h1 class="modal-title">Welcome to DopaGate</h1>
+        <div class="field-group">
+          <label class="field">
+            <span class="field-label">Username</span>
+            <input id="username" autocomplete="username" value="hsf003" required />
+          </label>
+          <label class="field">
+            <span class="field-label">Password</span>
+            <input id="password" type="password" autocomplete="current-password" value="dopagate-local" required />
+          </label>
+        </div>
+        <p class="hint">Local default: hsf003 / dopagate-local</p>
+        <button class="btn btn-brand btn-block" type="submit">Continue</button>
+        <p class="msg err" id="loginErr" role="alert"></p>
+      </form>
+    </div>
+  </main>
+
+  <main id="appView" class="page hidden">
+    <h1 class="title">Earn your screen time</h1>
+    <p class="subtitle">
+      <strong id="statDue">0 cards due</strong><span class="sep">·</span><span id="statStreak">0-day streak</span><span class="sep">·</span><span class="soft" id="statBest">Best 0 days</span>
+    </p>
+
+    <div class="layout">
+      <section class="area-sprint section" aria-labelledby="sprintTitle">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" id="sprintTitle">Sprint</h2>
+            <p class="section-sub">5 cards, about 2 minutes. Right answers earn credits.</p>
           </div>
-          <div class="q-text" id="qText"></div>
-          <div id="mcqOptions" style="display: grid; gap: 8px;"></div>
+          <button class="btn btn-brand" type="button" id="startBtn">Start sprint</button>
+        </div>
+        <p class="keys">
+          <span><kbd>1</kbd>–<kbd>4</kbd> answer</span>
+          <span><kbd>Space</kbd> show answer</span>
+          <span><kbd>Enter</kbd> next</span>
+          <span><kbd>F</kbd> flag</span>
+        </p>
+        <p class="msg" id="sprintMsg" role="status"></p>
+
+        <div id="sprintBox" class="hidden">
+          <div class="progress">
+            <span id="sprintProgress">1 of 5</span>
+            <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+          </div>
+
+          <p class="question" id="qText"></p>
+
+          <div class="options" id="mcqOptions"></div>
+
           <div id="recallBox" class="hidden">
-            <button id="revealBtn" class="primary" onclick="revealAnswer()">Reveal Answer (Space)</button>
-            <div id="answerBox" class="hidden" style="margin-top: 12px;">
-              <div style="font-size: 18px; font-weight: 700; color: var(--green);" id="ansText"></div>
-              <div class="row" style="margin-top: 10px;">
-                <button class="danger" onclick="rateCard(1, false)">1 · Again</button>
-                <button onclick="rateCard(2, true)">2 · Hard</button>
-                <button class="good" onclick="rateCard(3, true)">3 · Good</button>
-                <button class="primary" onclick="rateCard(4, true)">4 · Easy</button>
+            <button class="btn btn-outline" type="button" id="revealBtn">Show answer</button>
+            <div id="answerBox" class="hidden">
+              <p class="answer" id="ansText"></p>
+              <div class="ratings">
+                <button class="rating" type="button" data-rating="1" data-correct="false"><kbd>1</kbd>Again</button>
+                <button class="rating" type="button" data-rating="2" data-correct="true"><kbd>2</kbd>Hard</button>
+                <button class="rating" type="button" data-rating="3" data-correct="true"><kbd>3</kbd>Good</button>
+                <button class="rating" type="button" data-rating="4" data-correct="true"><kbd>4</kbd>Easy</button>
               </div>
             </div>
           </div>
-          <div id="feedbackRow" class="hidden" style="margin-top: 12px;">
-            <span id="feedbackBadge" class="pill"></span>
-            <button id="whyBtn" class="hidden" onclick="toggleWhy()">Why?</button>
-            <button class="primary" onclick="nextCard()">Next →</button>
-            <div id="whyBox" class="why-box hidden"></div>
-          </div>
-        </div>
-      </div>
 
-      <div class="grid">
-        <div class="panel">
-          <h3>🎮 Dopamine Pricing & Leases</h3>
-          <div id="tiersList" style="display: grid; gap: 10px;"></div>
-          <div style="margin-top: 12px;" class="row">
-            <button class="good" onclick="buyLease('steam', 'arch_proc', 'deep_pass')">Buy 90m Gaming Pass (15 cr)</button>
-            <button class="danger" onclick="buyLease('instagram.com', 'web', 'burst')">8m Instagram Burst</button>
+          <div id="feedbackRow" class="hidden">
+            <div class="feedback">
+              <div class="feedback-left">
+                <span class="result" id="feedbackText" role="status"></span>
+                <button class="link hidden" type="button" id="whyBtn" aria-expanded="false">Why?</button>
+              </div>
+              <button class="btn btn-dark" type="button" id="nextBtn">Next</button>
+            </div>
+            <p class="why hidden" id="whyBox"></p>
           </div>
-          <div id="leaseMsg" class="muted" style="margin-top: 8px;"></div>
-        </div>
 
-        <div class="panel">
-          <h3>📥 Fast Micro-Card Import</h3>
-          <p class="muted">Paste Markdown (<code>Question :: Answer :: Why</code>) or agent-generated JSON (<code>{"deck_name": "...", "cards": [...]}</code>).</p>
-          <select id="deckSelect" style="margin-bottom: 8px;"></select>
-          <textarea id="mdInput" rows="5" placeholder="What does chmod +x do? :: Marks file executable :: Grants execute permission bit"></textarea>
-          <div class="row" style="margin-top: 8px;">
-            <button onclick="importCards()">Import (Anti-Slop Checked)</button>
-            <button onclick="loadUniExample()">Load Uni Course Example</button>
-          </div>
-          <div id="importMsg" class="muted" style="margin-top: 8px;"></div>
+          <p class="card-foot">
+            Too long or low quality?
+            <button class="link" type="button" id="flagBtn">Flag as slop</button>
+            <kbd>F</kbd>
+          </p>
         </div>
-      </div>
+      </section>
+
+      <aside class="area-aside" aria-label="Spend credits">
+        <div class="booking">
+          <p class="balance"><strong id="balance">0</strong> credits</p>
+          <div class="price-list" id="tiersList"></div>
+          <button class="btn btn-brand btn-block" type="button" id="passBtn">Reserve gaming pass</button>
+          <p class="fine" id="passFine"></p>
+          <button class="btn btn-outline btn-block" type="button" id="burstBtn">Unlock Instagram for 8 min</button>
+          <p class="msg" id="leaseMsg" role="status"></p>
+        </div>
+      </aside>
+
+      <section class="area-import section" aria-labelledby="importTitle">
+        <h2 class="section-title" id="importTitle">Add cards</h2>
+        <p class="section-sub">Markdown <code>Question :: Answer :: Why</code>, one per line, or JSON. Long or wordy cards get rejected.</p>
+        <div class="form">
+          <div>
+            <label class="label" for="deckSelect">Deck</label>
+            <select class="control" id="deckSelect"></select>
+          </div>
+          <div>
+            <label class="label" for="mdInput">Cards</label>
+            <textarea class="control" id="mdInput" rows="6" placeholder="What does chmod +x do? :: Marks file executable :: Sets the execute bit"></textarea>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-dark" type="button" id="importBtn">Import</button>
+            <button class="link" type="button" id="exampleBtn">Load example</button>
+          </div>
+          <p class="msg" id="importMsg" role="status"></p>
+        </div>
+      </section>
     </div>
-  </div>
+  </main>
 
   <script>
+    const $ = (id) => document.getElementById(id);
     let token = localStorage.getItem('dopagate_token') || '';
     let sprint = null;
     let cardIdx = 0;
     let cardStartMs = 0;
     let cardAnswered = false;
+
+    // Builds DOM nodes with textContent so card text like "<unit>" is never parsed as HTML.
+    function h(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+
+    const fmt = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 });
+    const tierName = (t) => t.name.replace(/^Tier\s*\d+\s*[—-]\s*/, '');
+    const errorText = (e, fallback) => e?.data?.detail?.message || (typeof e?.data?.detail === 'string' && e.data.detail) || fallback;
+
+    function setMsg(id, text, kind = '') {
+      const el = $(id);
+      el.textContent = text;
+      el.className = `msg ${kind}`;
+    }
 
     async function api(path, opts = {}) {
       const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
@@ -172,21 +429,20 @@
       return data;
     }
 
-    async function login() {
-      document.getElementById('loginErr').textContent = '';
+    // ---------- Auth ----------
+    async function login(e) {
+      e.preventDefault();
+      setMsg('loginErr', '', 'err');
       try {
         const res = await api('/api/v1/auth/login', {
           method: 'POST',
-          body: JSON.stringify({
-            username: document.getElementById('username').value,
-            password: document.getElementById('password').value,
-          }),
+          body: JSON.stringify({ username: $('username').value, password: $('password').value }),
         });
         token = res.access_token;
         localStorage.setItem('dopagate_token', token);
         await boot();
-      } catch (e) {
-        document.getElementById('loginErr').textContent = e.data?.detail || 'Login failed';
+      } catch (err) {
+        setMsg('loginErr', errorText(err, 'Login failed'), 'err');
       }
     }
 
@@ -196,71 +452,116 @@
       location.reload();
     }
 
+    // ---------- Data ----------
     async function boot() {
       if (!token) return;
       try {
         const me = await api('/api/v1/me');
-        document.getElementById('loginPanel').classList.add('hidden');
-        document.getElementById('appArea').classList.remove('hidden');
-        document.getElementById('statsBar').classList.remove('hidden');
-        document.getElementById('creditsPill').textContent = `${me.credits} credits`;
-        document.getElementById('streakPill').textContent = `${me.streak_count}d streak`;
-        document.getElementById('duePill').textContent = `${me.due_cards_count} due`;
+        $('loginView').classList.add('hidden');
+        $('appView').classList.remove('hidden');
+        $('userMenu').classList.remove('hidden');
+        $('menuBalance').textContent = `${fmt(me.credits)} credits`;
+        $('menuUser').textContent = me.username;
+        $('avatar').textContent = me.username.charAt(0);
+        $('balance').textContent = fmt(me.credits);
+        $('statDue').textContent = `${me.due_cards_count} ${me.due_cards_count === 1 ? 'card' : 'cards'} due`;
+        $('statStreak').textContent = `${me.streak_count}-day streak`;
+        $('statBest').textContent = `Best ${me.best_streak} ${me.best_streak === 1 ? 'day' : 'days'}`;
 
         const [tiers, decks] = await Promise.all([api('/api/v1/tiers'), api('/api/v1/decks')]);
-        document.getElementById('tiersList').innerHTML = tiers.map(t => `
-          <div style="border:1px solid var(--border);border-radius:8px;padding:10px;">
-            <strong>${t.name}</strong>
-            <div class="muted">${t.credits_per_minute} cr/min · max ${t.max_unlock_minutes}m${t.pass_cost ? ` · Deep Pass: ${t.pass_cost} cr / ${t.pass_minutes}m` : ''}</div>
-          </div>
-        `).join('');
-        document.getElementById('deckSelect').innerHTML = decks.map(d => `<option value="${d.id}">${d.name} (${d.active_cards})</option>`).join('');
+        renderTiers(tiers);
+        const selected = $('deckSelect').value;
+        $('deckSelect').replaceChildren(...decks.map((d) =>
+          h('option', { value: d.id, textContent: `${d.name} (${d.active_cards})` })));
+        if (selected) $('deckSelect').value = selected;
       } catch {
         logout();
       }
     }
 
+    function renderTiers(tiers) {
+      const sorted = [...tiers].sort((a, b) => a.credits_per_minute - b.credits_per_minute);
+      $('tiersList').replaceChildren(...sorted.map((t) => {
+        const meta = [
+          `Up to ${t.max_unlock_minutes} min`,
+          t.escalating_multiplier > 1 ? `×${t.escalating_multiplier} on repeat` : null,
+          t.pass_cost ? `${t.pass_minutes}-min pass ${fmt(t.pass_cost)} cr` : null,
+        ].filter(Boolean).join(' · ');
+        return h('div', { className: 'price-row' },
+          h('div', {},
+            h('div', { className: 'price-name', textContent: tierName(t) }),
+            h('div', { className: 'price-meta', textContent: meta })),
+          h('div', { className: 'price' }, h('strong', { textContent: fmt(t.credits_per_minute) }), ' cr/min'));
+      }));
+
+      const passTier = tiers.find((t) => t.pass_cost);
+      if (passTier) {
+        $('passBtn').textContent = `Reserve ${passTier.pass_minutes}-min gaming pass`;
+        $('passFine').textContent = `${fmt(passTier.pass_cost)} credits · sprints won't interrupt it`;
+      }
+    }
+
+    // ---------- Sprint ----------
     async function startSprint() {
-      sprint = await api('/api/v1/sprints/start', { method: 'POST', body: JSON.stringify({ device_id: 'web', count: 5 }) });
+      setMsg('sprintMsg', '');
+      try {
+        sprint = await api('/api/v1/sprints/start', { method: 'POST', body: JSON.stringify({ device_id: 'web', count: 5 }) });
+      } catch (err) {
+        setMsg('sprintMsg', errorText(err, 'Could not start a sprint'), 'err');
+        return;
+      }
+      if (!sprint.cards.length) {
+        sprint = null;
+        setMsg('sprintMsg', 'Nothing due right now. Add cards below.');
+        return;
+      }
       cardIdx = 0;
-      document.getElementById('sprintBox').classList.remove('hidden');
+      $('startBtn').classList.add('hidden');
+      $('sprintBox').classList.remove('hidden');
       renderCard();
     }
 
+    function endSprint() {
+      sprint = null;
+      $('sprintBox').classList.add('hidden');
+      $('startBtn').classList.remove('hidden');
+      setMsg('sprintMsg', 'Sprint done.', 'ok');
+      boot();
+    }
+
     function renderCard() {
-      if (!sprint || cardIdx >= sprint.cards.length) {
-        document.getElementById('sprintBox').classList.add('hidden');
-        boot();
-        return;
-      }
+      if (!sprint || cardIdx >= sprint.cards.length) return endSprint();
       const c = sprint.cards[cardIdx];
+      const total = sprint.cards.length;
       cardStartMs = Date.now();
       cardAnswered = false;
-      document.getElementById('sprintProgress').textContent = `${cardIdx + 1} / ${sprint.cards.length}`;
-      document.getElementById('qText').textContent = c.question.replace(/\{\{c\d+::(.*?)\}\}/g, '____');
-      document.getElementById('feedbackRow').classList.add('hidden');
-      document.getElementById('whyBox').classList.add('hidden');
-      document.getElementById('whyBtn').classList.add('hidden');
 
-      const mcq = document.getElementById('mcqOptions');
-      const recall = document.getElementById('recallBox');
-      if (c.card_type === 'mcq' && c.options.length) {
-        recall.classList.add('hidden');
-        mcq.classList.remove('hidden');
-        mcq.innerHTML = c.options.map((opt, idx) => `
-          <button class="opt-btn" onclick="answerMcq(${idx})">${idx + 1}. ${opt}</button>
-        `).join('');
+      $('sprintProgress').textContent = `${cardIdx + 1} of ${total}`;
+      $('progressFill').style.width = `${((cardIdx + 1) / total) * 100}%`;
+      $('qText').textContent = c.question.replace(/\{\{c\d+::(.*?)\}\}/g, '____');
+      $('feedbackRow').classList.add('hidden');
+      $('whyBox').classList.add('hidden');
+      $('whyBtn').classList.add('hidden');
+      $('whyBtn').setAttribute('aria-expanded', 'false');
+
+      const isMcq = c.card_type === 'mcq' && c.options.length;
+      $('mcqOptions').classList.toggle('hidden', !isMcq);
+      $('recallBox').classList.toggle('hidden', isMcq);
+      if (isMcq) {
+        $('mcqOptions').replaceChildren(...c.options.map((opt, idx) =>
+          h('button', { type: 'button', className: 'option', onclick: () => answerMcq(idx) },
+            h('kbd', { textContent: idx + 1 }), h('span', { textContent: opt }))));
       } else {
-        mcq.classList.add('hidden');
-        recall.classList.remove('hidden');
-        document.getElementById('revealBtn').classList.remove('hidden');
-        document.getElementById('answerBox').classList.add('hidden');
-        document.getElementById('ansText').textContent = c.answer;
+        $('mcqOptions').replaceChildren();
+        $('revealBtn').classList.remove('hidden');
+        $('answerBox').classList.add('hidden');
+        document.querySelectorAll('#answerBox button').forEach((b) => { b.disabled = false; });
+        $('ansText').textContent = c.answer;
       }
     }
 
     function lockAnswerControls() {
-      document.querySelectorAll('#mcqOptions button, #answerBox button').forEach(b => { b.disabled = true; });
+      document.querySelectorAll('#mcqOptions button, #answerBox button').forEach((b) => { b.disabled = true; });
     }
 
     async function answerMcq(idx) {
@@ -268,14 +569,16 @@
       cardAnswered = true;
       lockAnswerControls();
       const c = sprint.cards[cardIdx];
-      const chosen = c.options[idx];
-      const correct = chosen === c.answer;
+      const correct = c.options[idx] === c.answer;
+      const buttons = $('mcqOptions').children;
+      buttons[c.options.indexOf(c.answer)]?.classList.add('is-correct');
+      if (!correct) buttons[idx].classList.add('is-wrong');
       await submitAnswer(correct ? 3 : 1, correct, c);
     }
 
     function revealAnswer() {
-      document.getElementById('revealBtn').classList.add('hidden');
-      document.getElementById('answerBox').classList.remove('hidden');
+      $('revealBtn').classList.add('hidden');
+      $('answerBox').classList.remove('hidden');
     }
 
     async function rateCard(rating, isCorrect) {
@@ -286,6 +589,7 @@
     }
 
     async function submitAnswer(rating, isCorrect, c) {
+      const text = $('feedbackText');
       try {
         const res = await api(`/api/v1/sprints/${sprint.sprint_id}/answer`, {
           method: 'POST',
@@ -297,27 +601,26 @@
             device_id: 'web',
           }),
         });
-        document.getElementById('creditsPill').textContent = `${res.new_balance} credits`;
-        const badge = document.getElementById('feedbackBadge');
-        badge.textContent = (isCorrect && rating > 1)
-          ? `+${res.credits_awarded} cr · Answer: ${c.answer}`
-          : `Wrong (0 cr) · Answer: ${c.answer}`;
-        badge.className = `pill ${(isCorrect && rating > 1) ? 'green' : 'amber'}`;
+        $('balance').textContent = fmt(res.new_balance);
+        $('menuBalance').textContent = `${fmt(res.new_balance)} credits`;
+        const earned = isCorrect && rating > 1;
+        text.textContent = earned ? `+${fmt(res.credits_awarded)} credits` : 'No credits this time';
+        text.className = `result ${earned ? 'ok' : 'miss'}`;
         if (c.explanation) {
-          document.getElementById('whyBtn').classList.remove('hidden');
-          document.getElementById('whyBox').textContent = c.explanation;
+          $('whyBtn').classList.remove('hidden');
+          $('whyBox').textContent = c.explanation;
         }
-        document.getElementById('feedbackRow').classList.remove('hidden');
-      } catch (e) {
-        const badge = document.getElementById('feedbackBadge');
-        badge.textContent = e.data?.detail || 'Already answered';
-        badge.className = 'pill amber';
-        document.getElementById('feedbackRow').classList.remove('hidden');
+      } catch (err) {
+        text.textContent = errorText(err, 'Already answered');
+        text.className = 'result miss';
       }
+      $('feedbackRow').classList.remove('hidden');
+      $('nextBtn').focus();
     }
 
     function toggleWhy() {
-      document.getElementById('whyBox').classList.toggle('hidden');
+      const open = $('whyBox').classList.toggle('hidden') === false;
+      $('whyBtn').setAttribute('aria-expanded', String(open));
     }
 
     function nextCard() {
@@ -326,6 +629,7 @@
     }
 
     async function flagSlop() {
+      if (!sprint || cardIdx >= sprint.cards.length) return;
       const c = sprint.cards[cardIdx];
       const res = await api(`/api/v1/cards/${c.id}/flag-slop?sprint_id=${sprint.sprint_id}`, { method: 'POST' });
       if (res.replacement_card) {
@@ -336,83 +640,116 @@
       renderCard();
     }
 
+    // ---------- Spend ----------
     async function buyLease(target, platform, passType) {
-      const msg = document.getElementById('leaseMsg');
+      setMsg('leaseMsg', '');
       try {
         const res = await api('/api/v1/leases/request', {
           method: 'POST',
           body: JSON.stringify({ target, platform, device_id: 'web', pass_type: passType }),
         });
-        msg.textContent = `Active ${res.duration_minutes}m pass for ${res.target_pattern} (spent ${res.credits_spent} cr, interrupt-free: ${res.interrupt_free})`;
+        const what = passType === 'deep_pass' ? 'Gaming pass' : res.target_pattern;
+        setMsg('leaseMsg', `${what} unlocked for ${res.duration_minutes} min. Spent ${fmt(res.credits_spent)} credits.`, 'ok');
         boot();
-      } catch (e) {
-        msg.textContent = e.data?.detail?.message || 'Not enough credits — do a 2-min sprint!';
+      } catch (err) {
+        setMsg('leaseMsg', errorText(err, 'Not enough credits. Do a sprint first.'), 'err');
       }
     }
 
-    function loadUniExample() {
-      document.getElementById('mdInput').value = JSON.stringify({
-        deck_name: "CS301 — Operating Systems",
+    // ---------- Import ----------
+    function loadExample() {
+      $('mdInput').value = JSON.stringify({
+        deck_name: 'CS301 — Operating Systems',
         cards: [
           {
-            card_type: "mcq",
-            question: "Which CPU scheduling algorithm can cause starvation for long jobs?",
-            answer: "Shortest Job First",
-            options: ["Round Robin", "Shortest Job First", "FIFO", "CFS"],
-            explanation: "Continuous short arrivals prevent long jobs from running."
+            card_type: 'mcq',
+            question: 'Which CPU scheduling algorithm can cause starvation for long jobs?',
+            answer: 'Shortest Job First',
+            options: ['Round Robin', 'Shortest Job First', 'FIFO', 'CFS'],
+            explanation: 'Continuous short arrivals prevent long jobs from running.',
           },
           {
-            card_type: "cloze",
-            question: "A {{c1::TLB}} caches recent virtual-to-physical page translations.",
-            answer: "TLB",
-            explanation: "Translation Lookaside Buffer avoids extra page-table walks."
+            card_type: 'cloze',
+            question: 'A {{c1::TLB}} caches recent virtual-to-physical page translations.',
+            answer: 'TLB',
+            explanation: 'Translation Lookaside Buffer avoids extra page-table walks.',
           },
           {
-            card_type: "flashcard",
-            question: "What 4 conditions are required for deadlock?",
-            answer: "Mutual exclusion, hold & wait, no preemption, circular wait",
-            explanation: "Coffman conditions; breaking any one prevents deadlock."
-          }
-        ]
+            card_type: 'flashcard',
+            question: 'What 4 conditions are required for deadlock?',
+            answer: 'Mutual exclusion, hold & wait, no preemption, circular wait',
+            explanation: 'Coffman conditions; breaking any one prevents deadlock.',
+          },
+        ],
       }, null, 2);
     }
 
     async function importCards() {
-      const deck_id = Number(document.getElementById('deckSelect').value);
-      const raw = document.getElementById('mdInput').value.trim();
-      let res;
-      if (raw.startsWith('{') || raw.startsWith('[')) {
-        const parsed = JSON.parse(raw);
-        const payload = Array.isArray(parsed)
-          ? { deck_id, cards: parsed }
-          : { deck_id: parsed.deck_name ? null : deck_id, ...parsed };
-        res = await api('/api/v1/cards/import/json', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-      } else {
-        res = await api('/api/v1/cards/import/markdown', {
-          method: 'POST',
-          body: JSON.stringify({ deck_id, content: raw }),
-        });
+      const deck_id = Number($('deckSelect').value);
+      const raw = $('mdInput').value.trim();
+      if (!raw) return setMsg('importMsg', 'Paste some cards first.', 'err');
+      try {
+        let res;
+        if (raw.startsWith('{') || raw.startsWith('[')) {
+          const parsed = JSON.parse(raw);
+          const payload = Array.isArray(parsed)
+            ? { deck_id, cards: parsed }
+            : { deck_id: parsed.deck_name ? null : deck_id, ...parsed };
+          res = await api('/api/v1/cards/import/json', { method: 'POST', body: JSON.stringify(payload) });
+        } else {
+          res = await api('/api/v1/cards/import/markdown', { method: 'POST', body: JSON.stringify({ deck_id, content: raw }) });
+        }
+        const rejected = res.rejected.length;
+        setMsg('importMsg', `Imported ${res.imported}.${rejected ? ` Rejected ${rejected} as too long or wordy.` : ''}`, 'ok');
+        boot();
+      } catch (err) {
+        const text = err instanceof SyntaxError ? 'That JSON doesn’t parse.' : errorText(err, 'Import failed');
+        setMsg('importMsg', text, 'err');
       }
-      document.getElementById('importMsg').textContent = `Imported ${res.imported} cards, rejected ${res.rejected.length} slop/verbose items.`;
-      boot();
     }
 
+    // ---------- Wiring ----------
+    $('loginForm').addEventListener('submit', login);
+    $('logoutBtn').addEventListener('click', logout);
+    $('startBtn').addEventListener('click', startSprint);
+    $('revealBtn').addEventListener('click', revealAnswer);
+    $('nextBtn').addEventListener('click', nextCard);
+    $('whyBtn').addEventListener('click', toggleWhy);
+    $('flagBtn').addEventListener('click', flagSlop);
+    $('passBtn').addEventListener('click', () => buyLease('steam', 'arch_proc', 'deep_pass'));
+    $('burstBtn').addEventListener('click', () => buyLease('instagram.com', 'web', 'burst'));
+    $('importBtn').addEventListener('click', importCards);
+    $('exampleBtn').addEventListener('click', loadExample);
+    document.querySelectorAll('#answerBox .rating').forEach((b) => {
+      b.addEventListener('click', () => rateCard(Number(b.dataset.rating), b.dataset.correct === 'true'));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!$('userMenu').contains(e.target)) $('userMenu').open = false;
+    });
+
     document.addEventListener('keydown', (e) => {
-      if (!sprint || document.getElementById('sprintBox').classList.contains('hidden')) return;
+      if (!sprint || $('sprintBox').classList.contains('hidden')) return;
+      if (e.target.closest('input, textarea, select')) return;
+      if (e.key === 'Enter' && cardAnswered) {
+        // preventDefault stops a focused button (e.g. "Why?") from also activating.
+        e.preventDefault();
+        nextCard();
+        return;
+      }
+      // Let focused buttons handle their own Enter/Space so one press isn't applied twice.
+      if ((e.key === 'Enter' || e.code === 'Space') && e.target.closest('button, summary')) return;
+
       if (['1', '2', '3', '4'].includes(e.key) && !cardAnswered) {
-        const btns = document.querySelectorAll('#mcqOptions .opt-btn');
         const idx = Number(e.key) - 1;
-        if (!document.getElementById('mcqOptions').classList.contains('hidden') && btns[idx]) {
-          btns[idx].click();
-        }
-      } else if (e.code === 'Space' && !cardAnswered && !document.getElementById('revealBtn').classList.contains('hidden')) {
+        const selector = $('mcqOptions').classList.contains('hidden')
+          ? (!$('answerBox').classList.contains('hidden') ? '#answerBox .rating' : null)
+          : '#mcqOptions .option';
+        const btn = selector && document.querySelectorAll(selector)[idx];
+        if (btn) btn.click();
+      } else if (e.code === 'Space' && !cardAnswered && !$('recallBox').classList.contains('hidden') && !$('revealBtn').classList.contains('hidden')) {
         e.preventDefault();
         revealAnswer();
-      } else if (e.key === 'Enter' && cardAnswered) {
-        nextCard();
       } else if (e.key.toLowerCase() === 'f') {
         flagSlop();
       }
